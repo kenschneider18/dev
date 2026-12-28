@@ -1,6 +1,11 @@
 package executor
 
-import "testing"
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
 
 func TestNormalizeClonePath(t *testing.T) {
 	tests := []struct {
@@ -179,5 +184,46 @@ func TestNew(t *testing.T) {
 				t.Fatalf("New() devPath = %q, want %q", e.devPath, test.devPath)
 			}
 		})
+	}
+}
+
+func TestInstallCreatesDevbinBeforeMake(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is unavailable")
+	}
+	repo := t.TempDir()
+	e := &Executor{devPath: t.TempDir(), binDir: "bin", devbinDir: "devbin"}
+	bin := filepath.Join(e.devPath, e.binDir)
+	if err := os.Mkdir(bin, 0755); err != nil {
+		t.Fatal(err)
+	}
+	// A non-phony target must run even though its directory now exists.
+	makefile := "devbin:\n\techo installed > devbin/tool\n"
+	if err := os.WriteFile(filepath.Join(repo, "Makefile"), []byte(makefile), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.install(repo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(bin, "tool")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(repo, e.devbinDir)); !os.IsNotExist(err) {
+		t.Errorf("expected devbin to be cleaned up, got %v", err)
+	}
+}
+
+func TestInstallPreservesConflictingFile(t *testing.T) {
+	repo := t.TempDir()
+	e := &Executor{devbinDir: "devbin"}
+	path := filepath.Join(repo, e.devbinDir)
+	if err := os.WriteFile(path, []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.install(repo); err == nil {
+		t.Fatal("expected directory creation to fail")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "keep" {
+		t.Fatalf("conflicting file changed: %q, %v", data, err)
 	}
 }

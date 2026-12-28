@@ -254,7 +254,13 @@ func normalizeRepoPath(path string) (string, error) {
 }
 
 func (e *Executor) install(repoDir string) error {
-	output, err := runCommand(repoDir, "make", []string{"devbin"})
+	devbinDir := filepath.Join(repoDir, e.devbinDir)
+	if err := os.MkdirAll(devbinDir, 0755); err != nil {
+		return fmt.Errorf("failed to create directory %q: %w", devbinDir, err)
+	}
+
+	// Otherwise make can treat the new directory as an up-to-date target.
+	output, err := runCommand(repoDir, "make", []string{"-B", "devbin"})
 	if err != nil {
 		return fmt.Errorf("failed running make devbin: %w", err)
 	}
@@ -263,7 +269,6 @@ func (e *Executor) install(repoDir string) error {
 		log.Print(output)
 	}
 
-	devbinDir := filepath.Join(repoDir, e.devbinDir)
 	filesToMove := make([]string, 0, 5)
 	err = filepath.Walk(devbinDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {

@@ -47,7 +47,7 @@ dev init github.com/mygithubusername/test
 
 ### Install
 
-Unlike the Go toolchain, there's no easy way to know how to create a binary/install an application. However, for projects that have a makefile with a `devbin` target this command will both clone the code, run `make devbin`, then copy the binary (if there is one) to `$DEVPATH/bin`. If your `$PATH` is properly configured the tool will be available from the command line.
+Unlike the Go toolchain, there's no easy way to know how to create a binary/install an application. However, for projects that have a makefile with a `devbin` target this command will clone the code, create `devbin/` in the repository, run `make -B devbin`, then copy the binary (if there is one) to `$DEVPATH/bin`. If your `$PATH` is properly configured the tool will be available from the command line.
 
 I've created a demo application to demonstrate this:
 
